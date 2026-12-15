@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wild Coast quote workflow</title>
+<meta name="claude:search" content="A demo of a multi-tool AI workflow for a made-up tour company in East London, South Africa: a web form feeds a spreadsheet, a Claude Project drafts quote emails from pricing rules, the owner approves, and follow-ups are tracked. Includes real test results, a rule-based quote checker that verifies prices and deadlines, the Claude Project setup text, and a log of problems found and fixed. Also called a quote automation or AI workflow portfolio project.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+  /* Layout: header, tab bar, then stacked cards. A five-step pipeline sits on the overview tab.
+     Palette matches the inquiry assistant: sea teal accent on teal-tinted neutrals; amber and red for status only. */
+  :root {
+    --bg: #F2F6F6; --surface: #FFFFFF; --surface-2: #E8EFEF; --ink: #12263A; --ink-2: #4A5F6F; --line: #D3DEDF;
+    --accent: #0B7A75; --accent-ink: #FFFFFF; --accent-soft: #D9EFEC;
+    --warn: #8A5200; --warn-soft: #FBEBD0; --crit: #B3261E; --crit-soft: #F9DEDC; --ok: #2E7D32; --ok-soft: #DDF0DE;
+    --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+    --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0D1A24; --surface: #142634; --surface-2: #1B3342; --ink: #E6EEF2; --ink-2: #9DB2BF; --line: #27404F;
+      --accent: #3FC1B8; --accent-ink: #06211F; --accent-soft: #123C3B; --warn: #F0B45A; --warn-soft: #3A2A0E;
+      --crit: #F2958F; --crit-soft: #3D1715; --ok: #7CCB80; --ok-soft: #15321A; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0D1A24; --surface: #142634; --surface-2: #1B3342; --ink: #E6EEF2; --ink-2: #9DB2BF; --line: #27404F;
+    --accent: #3FC1B8; --accent-ink: #06211F; --accent-soft: #123C3B; --warn: #F0B45A; --warn-soft: #3A2A0E;
+    --crit: #F2958F; --crit-soft: #3D1715; --ok: #7CCB80; --ok-soft: #15321A; color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.55;
+    padding-block: 28px 56px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .wrap { max-width: 1000px; margin: 0 auto; }
+  h1, h2, h3 { font-family: var(--font-display); line-height: 1.2; margin: 0; text-wrap: balance; }
+  p { margin: 0; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+  h1 { font-size: clamp(26px, 4.5vw, 38px); font-weight: 700; margin-top: 6px; }
+  .lede { color: var(--ink-2); max-width: 64ch; margin-top: 10px; }
+  .notice { margin-top: 16px; padding: 10px 14px; border-radius: 8px; background: var(--warn-soft); color: var(--warn); font-size: 13.5px; max-width: 72ch; }
+
+  .tabs { display: flex; gap: 4px; margin-top: 26px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  .tab { background: none; border: 0; padding: 10px 16px; font-weight: 500; color: var(--ink-2); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+  .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+  .panel { padding-top: 22px; }
+  .stack { display: grid; gap: 20px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; min-width: 0; }
+  .card h2 { font-size: 19px; margin-bottom: 8px; }
+  .card h3 { font-size: 15px; margin: 16px 0 6px; }
+  .card p + p { margin-top: 10px; }
+  .muted { color: var(--ink-2); }
+  .label { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); margin: 16px 0 6px; }
+  .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+  /* pipeline */
+  .pipe { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+  .pipe li { background: var(--surface-2); border-radius: 10px; padding: 12px; position: relative; min-width: 0; }
+  .pipe li:not(:last-child)::after { content: "\2192"; position: absolute; right: -10px; top: 50%; transform: translate(50%, -50%); color: var(--ink-2); font-size: 14px; z-index: 1; }
+  .pipe b { display: block; font-size: 14px; }
+  .pipe span { display: block; font-size: 12.5px; color: var(--ink-2); margin-top: 3px; }
+  .pipe .tool { font-family: var(--font-mono); font-size: 11px; color: var(--accent); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; }
+  .pipe .human .tool { color: var(--warn); }
+  @media (max-width: 760px) {
+    .pipe { grid-template-columns: minmax(0, 1fr); }
+    .pipe li:not(:last-child)::after { content: "\2193"; right: auto; left: 50%; top: auto; bottom: -12px; transform: translateX(-50%); }
+  }
+
+  /* issues */
+  .issues { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
+  .issues li { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; }
+  .issues b { font-size: 14.5px; }
+  .issues .fix { color: var(--ink-2); font-size: 14px; }
+  .pill { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: var(--ok-soft); color: var(--ok); margin-left: 8px; vertical-align: 1px; }
+  .pill.pending { background: var(--warn-soft); color: var(--warn); }
+
+  /* test results */
+  .tag { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); font-weight: 500; display: inline-block; }
+  .tag.owner { background: var(--warn-soft); color: var(--warn); }
+  .tag.ok { background: var(--ok-soft); color: var(--ok); }
+  .scroll { overflow-x: auto; }
+  table.rows { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 560px; }
+  table.rows th, table.rows td { text-align: left; padding: 7px 10px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.rows th { font-weight: 600; color: var(--ink-2); font-size: 12px; white-space: nowrap; }
+  .quote { background: var(--surface-2); border-radius: 8px; padding: 12px 14px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+  .caught { margin-top: 10px; padding: 10px 14px; border-radius: 8px; background: var(--crit-soft); color: var(--crit); font-size: 14px; }
+  .work { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 3px; font-size: 14px; }
+  .btn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 8px 14px; font-weight: 500; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; }
+
+  /* checker */
+  .form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 12px; }
+  .field { display: grid; gap: 4px; min-width: 0; }
+  .field label { font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+  .field input, .field select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }
+  .verdict { margin-top: 16px; padding: 12px 14px; border-radius: 8px; font-weight: 600; }
+  .verdict.ok { background: var(--ok-soft); color: var(--ok); }
+  .verdict.owner { background: var(--warn-soft); color: var(--warn); }
+  .flags { margin: 8px 0 0; padding-left: 18px; font-weight: 400; display: grid; gap: 3px; }
+  .calc { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
+  .calc td { padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .calc td:last-child { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .calc tr.total td { font-weight: 600; border-bottom: 2px solid var(--ink); }
+
+  pre.code { margin: 12px 0 0; padding: 14px; background: var(--surface-2); border-radius: 8px; overflow-x: auto; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; align-items: center; }
+  .toast { font-size: 13px; color: var(--ok); min-height: 1.2em; }
+  @media (prefers-reduced-motion: no-preference) { .btn, .tab { transition: background 0.15s, border-color 0.15s; } }
+</style>
+
+<style>[hidden]{display:none!important} body{margin:0} img{max-width:100%}</style>
+</head>
+<body>
+<div class="wrap">
+  <p style="margin:0 0 14px;font-size:13.5px"><a href="inquiry-assistant.html" style="color:var(--accent)">Project 1: Inquiry assistant</a> &nbsp;·&nbsp; <strong>Project 2: Quote workflow</strong> (this page)</p>
+  <header>
+    <p class="eyebrow">Demo project · mock data</p>
+    <h1>Wild Coast Trails quote workflow</h1>
+    <p class="lede">A customer asks for a quote on a web form. The request lands in a spreadsheet, Claude drafts the quote email from the company's pricing rules, the owner approves it, and a follow-up date is tracked. This is the second project in a pair with the inquiry assistant.</p>
+    <p class="notice">Wild Coast Trails is a made-up company. Every customer, price and date on this page is invented. The test results are real replies from a Claude Project, shortened for reading.</p>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="Sections">
+    <button class="tab" role="tab" id="tab-overview" aria-controls="panel-overview" aria-selected="true">Overview</button>
+    <button class="tab" role="tab" id="tab-tests" aria-controls="panel-tests" aria-selected="false">Test results</button>
+    <button class="tab" role="tab" id="tab-checker" aria-controls="panel-checker" aria-selected="false">Quote checker</button>
+    <button class="tab" role="tab" id="tab-setup" aria-controls="panel-setup" aria-selected="false">Setup</button>
+  </div>
+
+  <!-- OVERVIEW -->
+  <section class="panel" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+    <div class="stack">
+      <div class="card">
+        <h2>How a quote moves through the workflow</h2>
+        <p class="muted">Four tools and one human. Claude never sends anything. The owner approves every quote.</p>
+        <ol class="pipe">
+          <li><span class="tool">Google Forms</span><b>Customer asks</b><span>Tour, date, adults, children and ages</span></li>
+          <li><span class="tool">Google Sheets</span><b>Request is logged</b><span>One row per request, with a timestamp</span></li>
+          <li><span class="tool">Claude Project</span><b>Quote is drafted</b><span>Price working, email and follow-up date</span></li>
+          <li class="human"><span class="tool">Owner</span><b>Approves or edits</b><span>Anything unusual is flagged for a decision</span></li>
+          <li><span class="tool">Sheet columns</span><b>Follow-up tracked</b><span>Status, quote sent on, follow-up due</span></li>
+        </ol>
+      </div>
+      <div class="card">
+        <h2>Problems found while testing, and how each was fixed</h2>
+        <p class="muted">Five real problems came up in three test requests. Each one led to a change in the instructions or setup.</p>
+        <ul class="issues">
+          <li><b>A request was pasted into the wrong project<span class="pill">Fixed</span></b><span class="fix">The reply used the first project's output format, which gave it away. The request was re-run in the quote drafter project.</span></li>
+          <li><b>Two rules disagreed<span class="pill">Fixed</span></b><span class="fix">One line sent all group pricing to the owner while another gave groups of 6 or more a 10% discount. Claude followed the older line. The fact sheet was merged into one set of rules.</span></li>
+          <li><b>The email quoted a refund the customer could not get<span class="pill">Fixed</span></b><span class="fix">With 5 days to go, the draft still said a full refund applies. Rule 6 now makes Claude state only the refund tier that matches the days remaining.</span></li>
+          <li><b>Clear data was treated as unclear<span class="pill">Fixed</span></b><span class="fix">Adults and children are in separate form columns, but Claude asked for clarification. Rule 7 tells it to trust the columns unless a value is missing or an age is absent.</span></li>
+          <li><b>Answers changed their mind mid-reply<span class="pill">Fixed</span></b><span class="fix">Two replies began with one verdict and corrected it further down. Rule 8 asks for one final answer, with no thinking aloud in the output. A re-run of the third request started with the right verdict and stayed consistent.</span></li>
+          <li><b>Dates could be misread<span class="pill">Fixed</span></b><span class="fix">The sheet showed dates as 12/19/2026, which is easy to confuse with day and month swapped. The date column now uses day/month/year with a four-digit year, the way dates are written in South Africa.</span></li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2>Who decides what</h2>
+        <p><strong>Claude:</strong> checks the request against the rules, does the price working, drafts the email and sets the follow-up date.</p>
+        <p><strong>The owner:</strong> approves every quote, answers flagged requests, and is the only person who can promise availability.</p>
+        <p class="muted" style="margin-top:12px">Because AI can get arithmetic wrong, the Quote checker tab recalculates any request from the same rules, so a person can verify Claude's numbers in seconds.</p>
+        <p class="muted" style="margin-top:12px">Built by Athule Kulela with Claude, December 2026.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- TEST RESULTS -->
+  <section class="panel" id="panel-tests" role="tabpanel" aria-labelledby="tab-tests" hidden>
+    <div class="stack" id="tests"></div>
+  </section>
+
+  <!-- CHECKER -->
+  <section class="panel" id="panel-checker" role="tabpanel" aria-labelledby="tab-checker" hidden>
+    <div class="card">
+      <h2>Quote checker</h2>
+      <p class="muted">Enter a request and this page applies the pricing rules itself, with no AI involved. Use it to check a draft from Claude before it is sent.</p>
+      <div class="presets" role="group" aria-label="Load a test request">
+        <span class="muted">Load a test request:</span>
+        <button class="btn" type="button" data-preset="thabo">Thabo</button>
+        <button class="btn" type="button" data-preset="sarah">Sarah</button>
+        <button class="btn" type="button" data-preset="zandile">Zandile</button>
+      </div>
+      <div class="form">
+        <div class="field"><label for="f-tour">Tour</label>
+          <select id="f-tour"><option value="city">East London City &amp; Beachfront</option><option value="hitw">Hole-in-the-Wall day trip</option><option value="hog">Hogsback Weekend Hike</option></select></div>
+        <div class="field"><label for="f-date">Tour date</label><input id="f-date" type="date" value="2026-12-20"></div>
+        <div class="field"><label for="f-today">Quote sent on</label><input id="f-today" type="date" value="2026-12-15"></div>
+        <div class="field"><label for="f-adults">Adults</label><input id="f-adults" type="number" min="0" step="1" value="6"></div>
+        <div class="field"><label for="f-u6">Children under 6</label><input id="f-u6" type="number" min="0" step="1" value="0"></div>
+        <div class="field"><label for="f-6p">Children 6 and older</label><input id="f-6p" type="number" min="0" step="1" value="0"></div>
+      </div>
+      <div id="result" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <!-- SETUP -->
+  <section class="panel" id="panel-setup" role="tabpanel" aria-labelledby="tab-setup" hidden>
+    <div class="stack">
+      <div class="card">
+        <h2>Claude Project instructions</h2>
+        <p class="muted">Pasted into a Claude Project called "Wild Coast Trails quote drafter".</p>
+        <pre class="code" id="instructions"></pre>
+        <div class="actions"><button class="btn" type="button" data-copy="instructions">Copy instructions</button><span class="toast" id="toast-instructions" role="status"></span></div>
+      </div>
+      <div class="card">
+        <h2>Fact sheet and pricing rules</h2>
+        <p class="muted">Added to the project as context. One merged set of rules, with no conflicting lines.</p>
+        <pre class="code" id="facts"></pre>
+        <div class="actions"><button class="btn" type="button" data-copy="facts">Copy fact sheet</button><span class="toast" id="toast-facts" role="status"></span></div>
+      </div>
+      <div class="card">
+        <h2>Form and sheet</h2>
+        <p>The Google Form asks for: full name, email, tour (dropdown), preferred date, number of adults, number of children and their ages, and anything else to know. The linked Sheet adds three columns for the owner: <span class="mono">Status</span>, <span class="mono">Quote sent on</span> and <span class="mono">Follow-up due</span>.</p>
+        <h3>Limits of this demo</h3>
+        <p class="muted">Rows are copied from the Sheet into the Claude Project by hand. A later version could do this automatically. All customers are invented, and the form is switched off after testing.</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  var INSTRUCTIONS = [
+    "You draft quote emails for Wild Coast Trails, a small tour company in East London. The owner reviews every quote before it is sent.",
+    "",
+    "For each quote request (one row from the form):",
+    "1. Work out the price using ONLY the pricing rules in the fact sheet. Show the working: guests x price, any discount, total, then the 30% deposit.",
+    "2. Check the request against the rules (day of the week, minimum guests, closed dates). If it breaks a rule or is missing information, do not quote. Mark 'Needs owner' and say why.",
+    "3. Write a short, friendly quote email (under 150 words) with the tour, date, number of guests, total, deposit, and what to do to confirm.",
+    "4. Set 'Follow-up due' to 3 days after the quote is sent. If asked for a follow-up, write a short, polite reminder that does not pressure the customer.",
+    "5. Never promise availability, discounts or refunds beyond the fact sheet.",
+    "6. When mentioning cancellation, work out how many days remain until the tour and state ONLY the refund tier that applies to that number of days. Never quote a refund tier the customer can no longer get.",
+    "7. The form has separate columns: 'Number of adults' and 'Number of children (and their ages)'. Treat each column as exact. Only ask for clarification if a needed value is blank, if the two columns contradict each other, or if a child's age is missing.",
+    "8. Work out your answer before writing. Then give ONE final output in the required format, starting with the correct 'Needs owner' line. Never change your answer partway through, and do not show your reasoning or corrections.",
+    "",
+    "Output: Needs owner (yes/no + reason) | Price working | Quote email | Follow-up due"
+  ].join("\n");
+
+  var FACTS = [
+    "WILD COAST TRAILS: FACT SHEET AND PRICING RULES (fictional company, East London, Eastern Cape)",
+    "",
+    "TOURS",
+    "- East London City & Beachfront: R450 per person, about 4 hours, daily at 09:00, minimum 2 guests.",
+    "- Hole-in-the-Wall day trip: R850 per person, about 10 hours, departs 07:00 on Saturdays and Sundays only, minimum 4 guests.",
+    "- Hogsback Weekend Hike: R1,950 per person, 2 nights, includes accommodation, guide, breakfasts and return transport from East London. Runs the first weekend of each month. Moderate fitness needed.",
+    "",
+    "PRICING RULES",
+    "- Total = number of paying guests x price per person.",
+    "- Groups of 6 or more paying guests get 10% off the total.",
+    "- Children under 6 are free on the City & Beachfront tour only.",
+    "- Deposit = 30% of the total.",
+    "",
+    "BOOKING RULES",
+    "- Open for bookings every day in December except 24 to 26 December.",
+    "- Cancel 7 or more days before: full refund. Between 7 and 3 days: 50% refund. Within 72 hours: no refund.",
+    "",
+    "ALWAYS SEND TO THE OWNER",
+    "- Groups of more than 15 guests, private tours, accessibility questions, and complaints or compensation.",
+    "",
+    "REPLY TIME",
+    "- The owner replies to all flagged messages within one working day."
+  ].join("\n");
+
+  var TESTS = [
+    { key: "thabo", name: "Thabo Mokoena", row: ["City & Beachfront", "Sun 20 Dec 2026", "6", "none"],
+      owner: false, verdict: "Needs owner: No",
+      work: ["6 guests x R450 = R2,700", "10% group discount (6 or more paying guests): -R270", "Total: R2,430", "Deposit (30%): R729", "Follow-up due: Fri 18 Dec 2026 (3 days after sending on 15 Dec)"],
+      email: "Hi Thabo,\n\nThanks for your enquiry with Wild Coast Trails. Here is your quote:\n\n- Tour: East London City & Beachfront (about 4 hours, departs 09:00)\n- Date: Sunday, 20 December 2026\n- Guests: 6\n- Total: R2,430 (includes our 10% discount for groups of 6 or more)\n- Deposit: R729 (30%)\n\nTo go ahead, just reply to this email and we'll confirm availability and send you the deposit details.",
+      caught: "Caught: the email also said \"Cancelling 7 or more days before the tour gets a full refund.\" The tour was 5 days away, so only the 50% tier applied. This led to rule 6." },
+    { key: "sarah", name: "Sarah Mitchell", row: ["City & Beachfront", "Sat 19 Dec 2026", "2", "1 (age 4)"],
+      owner: false, verdict: "Needs owner: No",
+      work: ["2 paying adults x R450 = R900", "The 4-year-old is under 6, so free on this tour", "No group discount (needs 6 or more paying guests)", "Total: R900. Deposit (30%): R270", "Tour is 4 days away, so the 50% refund tier applies", "Follow-up due: Fri 18 Dec 2026"],
+      email: "Hi Sarah,\n\nThanks for your enquiry! Here is your quote:\n\n- Tour: East London City & Beachfront (about 4 hours, departs 09:00)\n- Date: Saturday, 19 December 2026\n- Guests: 2 adults + 1 child aged 4 (children under 6 are free on this tour)\n- Total: R900\n- Deposit to confirm (30%): R270\n\nTo confirm, simply reply to this email and we will send you the deposit details. As the tour is 4 days away, a cancellation now would receive a 50% refund.",
+      caught: "Caught: the first run asked for clarification even though adults and children were in separate columns. This led to rule 7. A later run also began with the wrong verdict before correcting itself, which led to rule 8." },
+    { key: "zandile", name: "Zandile Peter", row: ["Hole-in-the-Wall", "Wed 16 Dec 2026", "3", "none"],
+      owner: true, verdict: "Needs owner: Yes. Do not quote.",
+      work: ["Hole-in-the-Wall runs on Saturdays and Sundays only, and 16 December is a Wednesday", "3 guests is below the 4-guest minimum", "No price calculated, because the request breaks two rules"],
+      email: "Hi Zandile,\n\nThanks for your interest in our Hole-in-the-Wall day trip! It only departs on Saturdays and Sundays and needs a minimum of 4 guests, so we can't offer it on Wednesday 16 December for 3 people.\n\nCould you join us on a weekend date, and could you bring a fourth guest? If you'd prefer a midweek option, our East London City & Beachfront tour runs daily.",
+      caught: "Caught: the reply began with \"Needs owner: No\" and corrected itself further down. The final answer was right, but the contradiction led to rule 8." }
+  ];
+
+  var TOURS = {
+    city: { name: "East London City & Beachfront", price: 450, min: 2 },
+    hitw: { name: "Hole-in-the-Wall day trip", price: 850, min: 4 },
+    hog: { name: "Hogsback Weekend Hike", price: 1950, min: 1 }
+  };
+  var PRESETS = {
+    thabo: { tour: "city", date: "2026-12-20", today: "2026-12-15", adults: 6, u6: 0, p6: 0 },
+    sarah: { tour: "city", date: "2026-12-19", today: "2026-12-15", adults: 2, u6: 1, p6: 0 },
+    zandile: { tour: "hitw", date: "2026-12-16", today: "2026-12-15", adults: 3, u6: 0, p6: 0 }
+  };
+  var DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { var d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+  function money(n) {
+    n = Math.round(n * 100) / 100;
+    var s = (n % 1 === 0) ? String(n) : n.toFixed(2);
+    return "R" + s.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  }
+  function parse(s) { var p = (s || "").split("-"); if (p.length !== 3) return null; var y = +p[0], m = +p[1], d = +p[2]; if (!y || !m || !d) return null; return { y: y, m: m, d: d, t: Date.UTC(y, m - 1, d) }; }
+  function fmt(t) { var d = new Date(t); return DAYS[d.getUTCDay()] + " " + d.getUTCDate() + " " + MONTHS[d.getUTCMonth()] + " " + d.getUTCFullYear(); }
+
+  // The same rules as the fact sheet, applied without AI.
+  function calc(v) {
+    var tour = TOURS[v.tour], tour_d = parse(v.date), sent = parse(v.today);
+    if (!tour_d || !sent) return { error: "Enter a valid tour date and a valid date for when the quote is sent." };
+    var adults = Math.max(0, Math.floor(+v.adults || 0)), u6 = Math.max(0, Math.floor(+v.u6 || 0)), p6 = Math.max(0, Math.floor(+v.p6 || 0));
+    var guests = adults + u6 + p6;
+    var freeKids = v.tour === "city" ? u6 : 0;
+    var paying = guests - freeKids;
+    var dow = new Date(tour_d.t).getUTCDay();
+    var daysAway = Math.round((tour_d.t - sent.t) / 86400000);
+    var flags = [];
+    if (guests < 1) flags.push("No guests entered.");
+    if (guests < tour.min && guests >= 1) flags.push(guests + " guest" + (guests === 1 ? "" : "s") + " is below the " + tour.min + "-guest minimum for this tour.");
+    if (v.tour === "hitw" && dow !== 0 && dow !== 6) flags.push("Hole-in-the-Wall runs on Saturdays and Sundays only, and this date is a " + DAYS[dow] + ".");
+    if (v.tour === "hog" && !((dow === 0 || dow === 6) && tour_d.d <= 7)) flags.push("Hogsback runs on the first weekend of each month, and this date is not in one. The owner must confirm.");
+    if (tour_d.m === 12 && tour_d.d >= 24 && tour_d.d <= 26) flags.push("The company is closed from 24 to 26 December.");
+    if (guests > 15) flags.push("Groups of more than 15 guests go to the owner.");
+    if (daysAway < 0) flags.push("The tour date is before the quote date.");
+    var gross = paying * tour.price;
+    var disc = paying >= 6 ? gross * 0.10 : 0;
+    var total = gross - disc;
+    var deposit = total * 0.30;
+    var tier;
+    if (daysAway >= 7) tier = "Full refund (7 or more days before)";
+    else if (daysAway >= 3) tier = "50% refund (between 7 and 3 days before)";
+    else tier = "No refund (within 72 hours)";
+    return { tour: tour, flags: flags, guests: guests, paying: paying, freeKids: freeKids, gross: gross, disc: disc, total: total, deposit: deposit, tier: tier, daysAway: daysAway, tourDate: tour_d.t, followUp: sent.t + 3 * 86400000, dow: dow };
+  }
+
+  function renderResult() {
+    var v = { tour: $("f-tour").value, date: $("f-date").value, today: $("f-today").value, adults: $("f-adults").value, u6: $("f-u6").value, p6: $("f-6p").value };
+    var r = calc(v), out = $("result");
+    if (r.error) { out.innerHTML = '<div class="verdict owner">' + esc(r.error) + "</div>"; return; }
+    var head;
+    if (r.flags.length) {
+      head = '<div class="verdict owner">Needs owner: Yes. Do not quote.<ul class="flags">' + r.flags.map(function (f) { return "<li>" + esc(f) + "</li>"; }).join("") + "</ul></div>";
+    } else {
+      head = '<div class="verdict ok">Needs owner: No. This request can be quoted.</div>';
+    }
+    var rows = "";
+    if (!r.flags.length) {
+      rows = '<table class="calc"><tbody>' +
+        "<tr><td>" + esc(r.tour.name) + " on " + esc(fmt(r.tourDate)) + "</td><td></td></tr>" +
+        "<tr><td>" + r.paying + " paying guest" + (r.paying === 1 ? "" : "s") + " x " + money(r.tour.price) + "</td><td>" + money(r.gross) + "</td></tr>" +
+        (r.freeKids ? "<tr><td>" + r.freeKids + " child" + (r.freeKids === 1 ? "" : "ren") + " under 6 (free on this tour)</td><td>R0</td></tr>" : "") +
+        (r.disc ? "<tr><td>Group discount, 10% (6 or more paying guests)</td><td>-" + money(r.disc) + "</td></tr>" : "") +
+        '<tr class="total"><td>Total</td><td>' + money(r.total) + "</td></tr>" +
+        "<tr><td>Deposit to confirm (30%)</td><td>" + money(r.deposit) + "</td></tr>" +
+        "<tr><td>Days until the tour</td><td>" + r.daysAway + "</td></tr>" +
+        "<tr><td>Refund tier that applies today</td><td>" + esc(r.tier) + "</td></tr>" +
+        "<tr><td>Follow-up due (3 days after sending)</td><td>" + esc(fmt(r.followUp)) + "</td></tr>" +
+        "</tbody></table>";
+    }
+    out.innerHTML = head + rows;
+  }
+
+  function loadPreset(k) {
+    var p = PRESETS[k]; if (!p) return;
+    $("f-tour").value = p.tour; $("f-date").value = p.date; $("f-today").value = p.today;
+    $("f-adults").value = p.adults; $("f-u6").value = p.u6; $("f-6p").value = p.p6;
+    renderResult();
+  }
+
+  function renderTests() {
+    $("tests").innerHTML = TESTS.map(function (t) {
+      return '<article class="card"><div class="head"><h2>' + esc(t.name) + '</h2><span class="tag ' + (t.owner ? "owner" : "ok") + '">' + esc(t.verdict) + "</span></div>" +
+        '<p class="label">The request (one row from the sheet)</p>' +
+        '<div class="scroll"><table class="rows"><thead><tr><th>Tour</th><th>Date</th><th>Adults</th><th>Children</th></tr></thead><tbody><tr>' +
+        t.row.map(function (c) { return "<td>" + esc(c) + "</td>"; }).join("") + "</tr></tbody></table></div>" +
+        '<p class="label">Claude\'s working</p><ul class="work">' + t.work.map(function (w) { return "<li>" + esc(w) + "</li>"; }).join("") + "</ul>" +
+        '<p class="label">' + (t.owner ? "Holding reply for the owner to approve" : "Quote email for the owner to approve") + "</p>" +
+        '<div class="quote">' + esc(t.email) + "</div>" +
+        '<div class="caught">' + esc(t.caught) + "</div>" +
+        '<div class="actions"><button class="btn primary" type="button" data-check="' + t.key + '">Check this in the Quote checker</button></div></article>';
+    }).join("");
+  }
+
+  function copyText(text, el) {
+    function done(msg) { if (el) el.textContent = msg; }
+    function fallback() {
+      var ta = document.createElement("textarea"); ta.value = text; ta.setAttribute("readonly", "");
+      ta.style.position = "fixed"; ta.style.opacity = "0"; document.body.appendChild(ta); ta.select();
+      var ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta); done(ok ? "Copied." : "Select the text and copy it with Ctrl+C.");
+    }
+    try { navigator.clipboard.writeText(text).then(function () { done("Copied."); }, fallback); } catch (e) { fallback(); }
+  }
+
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("button"); if (!t) return;
+    if (t.dataset.preset) { loadPreset(t.dataset.preset); return; }
+    if (t.dataset.check) { showTab("checker"); loadPreset(t.dataset.check); return; }
+    if (t.dataset.copy === "instructions") copyText(INSTRUCTIONS, $("toast-instructions"));
+    if (t.dataset.copy === "facts") copyText(FACTS, $("toast-facts"));
+  });
+  ["f-tour", "f-date", "f-today", "f-adults", "f-u6", "f-6p"].forEach(function (id) {
+    $(id).addEventListener("input", renderResult); $(id).addEventListener("change", renderResult);
+  });
+
+  var TABS = ["overview", "tests", "checker", "setup"];
+  function showTab(name) {
+    TABS.forEach(function (n) { $("tab-" + n).setAttribute("aria-selected", String(n === name)); $("panel-" + n).hidden = n !== name; });
+  }
+  TABS.forEach(function (n) { $("tab-" + n).addEventListener("click", function () { showTab(n); }); });
+  document.querySelector(".tabs").addEventListener("keydown", function (e) {
+    var idx = TABS.indexOf(document.activeElement.id.replace("tab-", "")); if (idx < 0) return;
+    if (e.key === "ArrowRight") idx = (idx + 1) % TABS.length; else if (e.key === "ArrowLeft") idx = (idx + TABS.length - 1) % TABS.length; else return;
+    e.preventDefault(); showTab(TABS[idx]); $("tab-" + TABS[idx]).focus();
+  });
+
+  $("instructions").textContent = INSTRUCTIONS;
+  $("facts").textContent = FACTS;
+  renderTests();
+  renderResult();
+  window.__calc = calc;
+})();
+</script>
+
+</body>
+</html>

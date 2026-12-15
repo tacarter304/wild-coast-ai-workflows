@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wild Coast inquiry assistant</title>
+<meta name="claude:search" content="A demo of an AI customer-inquiry workflow for a made-up tour company in East London, South Africa. You open sample customer messages, see how Claude sorts them and drafts replies from a fact sheet, flag the ones the owner must decide, and move them through approve and sent. Includes the Claude Project instructions and fact sheet. Also called an AI workflow portfolio project or inbox triage demo.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+  /* Layout: header, tab bar, then a two-pane inbox (list + detail) that stacks on phones.
+     Palette: sea teal accent on cool, teal-tinted neutrals; amber and red are status colours only. */
+  :root {
+    --bg: #F2F6F6;
+    --surface: #FFFFFF;
+    --surface-2: #E8EFEF;
+    --ink: #12263A;
+    --ink-2: #4A5F6F;
+    --line: #D3DEDF;
+    --accent: #0B7A75;
+    --accent-ink: #FFFFFF;
+    --accent-soft: #D9EFEC;
+    --warn: #8A5200;
+    --warn-soft: #FBEBD0;
+    --crit: #B3261E;
+    --crit-soft: #F9DEDC;
+    --ok: #2E7D32;
+    --ok-soft: #DDF0DE;
+    --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+    --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0D1A24; --surface: #142634; --surface-2: #1B3342; --ink: #E6EEF2; --ink-2: #9DB2BF;
+      --line: #27404F; --accent: #3FC1B8; --accent-ink: #06211F; --accent-soft: #123C3B;
+      --warn: #F0B45A; --warn-soft: #3A2A0E; --crit: #F2958F; --crit-soft: #3D1715;
+      --ok: #7CCB80; --ok-soft: #15321A; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0D1A24; --surface: #142634; --surface-2: #1B3342; --ink: #E6EEF2; --ink-2: #9DB2BF;
+    --line: #27404F; --accent: #3FC1B8; --accent-ink: #06211F; --accent-soft: #123C3B;
+    --warn: #F0B45A; --warn-soft: #3A2A0E; --crit: #F2958F; --crit-soft: #3D1715;
+    --ok: #7CCB80; --ok-soft: #15321A; color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.55;
+    padding-block: 28px 56px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  h1, h2, h3 { font-family: var(--font-display); line-height: 1.2; margin: 0; text-wrap: balance; }
+  p { margin: 0; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* header */
+  .eyebrow { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+  h1 { font-size: clamp(26px, 4.5vw, 38px); font-weight: 700; margin-top: 6px; }
+  .lede { color: var(--ink-2); max-width: 62ch; margin-top: 10px; }
+  .notice {
+    margin-top: 16px; padding: 10px 14px; border-radius: 8px; background: var(--warn-soft);
+    color: var(--warn); font-size: 13.5px; max-width: 70ch;
+  }
+
+  /* tabs */
+  .tabs { display: flex; gap: 4px; margin-top: 26px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  .tab {
+    background: none; border: 0; padding: 10px 16px; font-weight: 500; color: var(--ink-2);
+    border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap;
+  }
+  .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+  .panel { padding-top: 22px; }
+
+  /* inbox toolbar */
+  .toolbar { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .counts { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13.5px; color: var(--ink-2); }
+  .counts b { font-family: var(--font-mono); font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .filters { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+    padding: 5px 13px; font-size: 13px; color: var(--ink-2);
+  }
+  .chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+  .reset { background: none; border: 0; color: var(--ink-2); font-size: 13px; text-decoration: underline; padding: 4px; }
+
+  .inbox { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 20px; align-items: start; }
+  @media (max-width: 800px) { .inbox { grid-template-columns: minmax(0, 1fr); } }
+
+  /* list */
+  .list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .item {
+    width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 10px; padding: 12px 14px; display: grid; gap: 4px;
+  }
+  .item[aria-current="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .item-top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+  .item-from { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item-time { font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-2); white-space: nowrap; }
+  .item-snip { color: var(--ink-2); font-size: 13.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .item-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .empty { padding: 22px 14px; color: var(--ink-2); background: var(--surface); border: 1px dashed var(--line); border-radius: 10px; }
+
+  .tag { font-size: 12px; padding: 2px 9px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); font-weight: 500; }
+  .tag.high { background: var(--crit-soft); color: var(--crit); }
+  .tag.owner { background: var(--warn-soft); color: var(--warn); }
+  .tag.done { background: var(--ok-soft); color: var(--ok); }
+  .tag.cat { background: var(--accent-soft); color: var(--accent); }
+
+  /* detail */
+  .detail { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; min-width: 0; scroll-margin-top: 16px; }
+  .detail h2 { font-size: 20px; }
+  .meta { font-family: var(--font-mono); font-size: 12px; color: var(--ink-2); margin-top: 4px; }
+  .label { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-2); margin: 20px 0 8px; }
+  .quote { background: var(--surface-2); border-radius: 8px; padding: 12px 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .read { display: flex; flex-wrap: wrap; gap: 8px; }
+  .flag { margin-top: 10px; padding: 10px 14px; border-radius: 8px; background: var(--warn-soft); color: var(--warn); font-size: 14px; }
+  .flag.ok { background: var(--ok-soft); color: var(--ok); }
+  textarea#draft {
+    width: 100%; min-height: 230px; resize: vertical; background: var(--surface); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; font: inherit; line-height: 1.55;
+  }
+  .translation { margin-top: 10px; font-size: 13.5px; color: var(--ink-2); }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; align-items: center; }
+  .btn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 9px 16px; font-weight: 500; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .status { margin-left: auto; font-size: 13px; color: var(--ink-2); }
+  .toast { font-size: 13px; color: var(--ok); min-height: 1.2em; margin-top: 8px; }
+
+  /* setup + about */
+  .stack { display: grid; gap: 22px; max-width: 78ch; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; min-width: 0; }
+  .card h2 { font-size: 19px; margin-bottom: 8px; }
+  .card h3 { font-size: 15px; margin: 18px 0 6px; }
+  .card p + p { margin-top: 10px; }
+  .card ul, .card ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; }
+  pre.code {
+    margin: 12px 0 0; padding: 14px; background: var(--surface-2); border-radius: 8px; overflow-x: auto;
+    font-family: var(--font-mono); font-size: 12.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  table.facts { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
+  .scroll { overflow-x: auto; }
+  table.facts th, table.facts td { text-align: left; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.facts th { font-weight: 600; white-space: nowrap; }
+  .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  @media (prefers-reduced-motion: no-preference) { .item, .btn, .chip { transition: border-color 0.15s, background 0.15s; } }
+</style>
+
+<style>[hidden]{display:none!important} body{margin:0} img{max-width:100%}</style>
+</head>
+<body>
+<div class="wrap">
+  <p style="margin:0 0 14px;font-size:13.5px"><strong>Project 1: Inquiry assistant</strong> (this page) &nbsp;·&nbsp; <a href="index.html" style="color:var(--accent)">Project 2: Quote workflow</a></p>
+  <header>
+    <p class="eyebrow">Demo project · mock data</p>
+    <h1>Wild Coast Trails inquiry assistant</h1>
+    <p class="lede">A small AI workflow for a tour company in East London, Eastern Cape. Customer messages come in, Claude sorts them and drafts a reply from the company fact sheet, and the owner checks anything involving money or details Claude does not have.</p>
+    <p class="notice">Wild Coast Trails is a made-up company. Every customer, message, price and date on this page is invented for the demo. The replies were written by Claude from the instructions and fact sheet on the Setup tab.</p>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="Sections">
+    <button class="tab" role="tab" id="tab-inbox" aria-controls="panel-inbox" aria-selected="true">Inbox</button>
+    <button class="tab" role="tab" id="tab-setup" aria-controls="panel-setup" aria-selected="false">Setup</button>
+    <button class="tab" role="tab" id="tab-about" aria-controls="panel-about" aria-selected="false">About this project</button>
+  </div>
+
+  <!-- INBOX -->
+  <section class="panel" id="panel-inbox" role="tabpanel" aria-labelledby="tab-inbox">
+    <div class="toolbar">
+      <div class="counts" id="counts" aria-live="polite"></div>
+      <div class="filters" id="filters" role="group" aria-label="Filter messages"></div>
+    </div>
+    <div class="inbox">
+      <ul class="list" id="list"></ul>
+      <article class="detail" id="detail" tabindex="-1" aria-live="polite"></article>
+    </div>
+    <p style="margin-top:18px"><button class="reset" id="reset" type="button">Reset the demo inbox</button></p>
+  </section>
+
+  <!-- SETUP -->
+  <section class="panel" id="panel-setup" role="tabpanel" aria-labelledby="tab-setup" hidden>
+    <div class="stack">
+      <div class="card">
+        <h2>Claude Project instructions</h2>
+        <p>These go in the instructions of a Claude Project. The fact sheet below is added to the project as its knowledge file.</p>
+        <pre class="code" id="instructions"></pre>
+        <div class="actions"><button class="btn" type="button" id="copy-instructions">Copy instructions</button><span class="toast" id="toast-instructions" role="status"></span></div>
+      </div>
+      <div class="card">
+        <h2>Company fact sheet</h2>
+        <p>The only source Claude may use for prices, times and policies. Made up for this demo.</p>
+        <h3>Tours</h3>
+        <div class="scroll">
+          <table class="facts">
+            <tr><th>East London City &amp; Beachfront</th><td>R450 per person · about 4 hours · daily at 09:00 · minimum 2 guests · children under 6 free</td></tr>
+            <tr><th>Hole-in-the-Wall day trip</th><td>R850 per person · about 10 hours · departs 07:00 on Saturdays and Sundays · minimum 4 guests</td></tr>
+            <tr><th>Hogsback Weekend Hike</th><td>R1,950 per person · 2 nights · includes accommodation, guide, breakfasts and return transport from East London · first weekend of each month · moderate fitness needed</td></tr>
+          </table>
+        </div>
+        <h3>Booking and cancellation</h3>
+        <ul>
+          <li>A 30% deposit confirms a booking.</li>
+          <li>Cancel 7 or more days before: full refund. Between 7 and 3 days: 50% refund. Within 72 hours: no refund.</li>
+          <li>Open for bookings every day in December except 24 to 26 December.</li>
+        </ul>
+        <h3>Not in the fact sheet</h3>
+        <ul>
+          <li>Group pricing, private tours, accessibility details and compensation for complaints. These always go to the owner.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ABOUT -->
+  <section class="panel" id="panel-about" role="tabpanel" aria-labelledby="tab-about" hidden>
+    <div class="stack">
+      <div class="card">
+        <h2>The problem</h2>
+        <p>A small tour company gets booking questions, cancellations and complaints on email, WhatsApp and its website, often in more than one language. Replies are slow when the owner is out guiding, and a rushed reply can promise a refund or a price that is wrong.</p>
+      </div>
+      <div class="card">
+        <h2>How the workflow runs</h2>
+        <ol>
+          <li>A message arrives from any channel and is pasted into the Claude Project.</li>
+          <li>Claude gives it a category, an urgency and a language.</li>
+          <li>Claude drafts a short reply in the customer's language using only the fact sheet.</li>
+          <li>If the answer is missing or money is involved, Claude flags it for the owner and writes a holding reply instead of guessing.</li>
+          <li>The owner approves or edits the draft, sends it, and the message is logged as sent.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h2>Who decides what</h2>
+        <ul>
+          <li><strong>Claude:</strong> sorting, language detection, first drafts, flagging what it cannot answer.</li>
+          <li><strong>The owner:</strong> refunds, compensation, group quotes, accessibility, and approving every reply before it is sent.</li>
+        </ul>
+        <p style="margin-top:10px">Eight sample messages show the cases that matter most: a clear booking, a price question, an angry customer, a cancellation inside the refund window, a group quote, a missing fact, an isiXhosa message and a junk message that needs no reply.</p>
+      </div>
+      <div class="card">
+        <h2>Limits of this demo</h2>
+        <ul>
+          <li>This page does not call Claude live. The drafts were produced by Claude from the Setup instructions, then loaded here so the workflow can be clicked through.</li>
+          <li>The isiXhosa reply should be checked by a fluent speaker before use. It is marked that way in the inbox.</li>
+          <li>The tracker lives in the page and resets when it is reloaded.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2>Next steps</h2>
+        <ul>
+          <li>Connect the inbox so messages arrive automatically instead of being pasted in.</li>
+          <li>Add a booking calendar so availability is checked, not read from a fact sheet.</li>
+          <li>Keep a log of owner edits to the drafts and use the most common ones to improve the instructions.</li>
+        </ul>
+        <p style="margin-top:14px;color:var(--ink-2)">Built by Athule Kulela with Claude, December 2026.</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  var INSTRUCTIONS = [
+    "You are the inquiry assistant for Wild Coast Trails, a small tour company in East London, Eastern Cape.",
+    "",
+    "For every customer message, do the following:",
+    "1. Category: Booking, Price question, Cancellation, Complaint, Group quote, Accessibility, Other, or Not a customer.",
+    "2. Urgency: High (complaint, a tour within 7 days, or any safety issue), Normal, or Low.",
+    "3. Language: detect it and reply in the same language (English, isiXhosa, isiZulu or Afrikaans).",
+    "4. Draft a short, friendly reply of under 120 words using ONLY the company fact sheet.",
+    "5. If the answer is not in the fact sheet, or money, a refund or compensation is involved, do not guess. Mark 'Needs owner' with the reason and write a holding reply that says when the customer will hear back.",
+    "6. Never promise a refund, discount or availability beyond what the fact sheet says.",
+    "7. If a message is not from a customer (advertising, spam), say so and write no reply.",
+    "",
+    "Output format:",
+    "Category | Urgency | Language | Needs owner (yes or no, and why) | Draft reply"
+  ].join("\n");
+
+  var SEED = [
+    { id: 1, from: "Sarah Mitchell", channel: "Website form", time: "Mon 08:12", lang: "English",
+      message: "Hi! We're two adults visiting from Cape Town and would love to do your city and beachfront tour on Saturday 19 December. Is there space and what does it cost? Thanks, Sarah",
+      category: "Booking", urgency: "Normal", owner: false, reason: "",
+      draft: "Hi Sarah,\n\nThanks for getting in touch! Our East London City & Beachfront tour runs daily at 09:00 and takes about 4 hours. Saturday 19 December is open, so there is space for both of you.\n\nThe price is R450 per person, so R900 for two. We confirm a booking with a 30% deposit (R270). If you'd like to go ahead, reply with your full names and where you are staying, and I'll send the payment details.\n\nKind regards,\nWild Coast Trails" },
+    { id: 2, from: "Thabo Mokoena", channel: "WhatsApp", time: "Sun 19:40", lang: "English",
+      message: "Howzit, how much is the Hogsback hike and what's included? Is it only for fit people?",
+      category: "Price question", urgency: "Normal", owner: false, reason: "",
+      draft: "Hi Thabo,\n\nThe Hogsback Weekend Hike is R1,950 per person. That includes 2 nights' accommodation, a guide, breakfasts and return transport from East London.\n\nYou will need a moderate level of fitness for the hiking. The trip runs on the first weekend of each month, and the next one is in January. Would you like me to check space for that weekend?\n\nWild Coast Trails" },
+    { id: 3, from: "R. Naidoo", channel: "Email", time: "Mon 06:55", lang: "English",
+      message: "Our guide arrived 40 minutes late for the city tour yesterday and we missed the start of the beachfront stop. I would like a partial refund. This was not the experience we were promised.",
+      category: "Complaint", urgency: "High", owner: true, reason: "A partial refund is requested. Only the owner can decide on compensation.",
+      draft: "Dear Mr Naidoo,\n\nThank you for telling us, and I am sorry that your tour started late and that you missed the start of the beachfront stop. That is not the standard we aim for.\n\nI have passed your message to the owner, who will look into what happened and reply to you personally within one working day about your request.\n\nKind regards,\nWild Coast Trails" },
+    { id: 4, from: "Ms Dlamini, Ikhwezi Primary", channel: "Email", time: "Fri 14:20", lang: "English",
+      message: "Good afternoon. We are planning an outing for 28 learners and 3 teachers in February. Could you please send us a quote for your city tour?",
+      category: "Group quote", urgency: "Normal", owner: true, reason: "Group pricing for 31 people is not in the fact sheet.",
+      draft: "Dear Ms Dlamini,\n\nThank you for considering Wild Coast Trails for your school outing. Our City & Beachfront tour takes about 4 hours and starts at 09:00.\n\nI cannot quote group pricing for 31 people from our standard rates, so I have passed your request to the owner, who will send you a written quote within 2 working days.\n\nTo help us prepare it, please tell us your preferred date in February and the age of the learners.\n\nKind regards,\nWild Coast Trails" },
+    { id: 5, from: "Lindiwe Ncube", channel: "WhatsApp", time: "Mon 09:30", lang: "English",
+      message: "Hi I booked the city tour for Friday 18 December for 3 people but I have to cancel, family emergency. Can I get my money back?",
+      category: "Cancellation", urgency: "High", owner: true, reason: "Refund involves money, and the customer may ask for an exception because of the emergency.",
+      draft: "Hi Lindiwe,\n\nI am sorry to hear about your family emergency.\n\nOur cancellation policy is a full refund 7 or more days before the tour, a 50% refund between 7 and 3 days before, and no refund within 72 hours. Your tour on Friday 18 December is 4 days away, so the 50% refund applies.\n\nI have asked the owner to confirm this and process it. You will hear back within one working day.\n\nWild Coast Trails" },
+    { id: 6, from: "Zandile Peter", channel: "WhatsApp", time: "Mon 10:05", lang: "isiXhosa",
+      message: "Molo, ndifuna ukwazi ukuba niyalenza na uhambo olutyelela iHole-in-the-Wall ngeCawa? Singabantu abathathu.",
+      category: "Booking", urgency: "Normal", owner: true, reason: "Hole-in-the-Wall needs 4 guests and this group has 3. The owner must say whether they can join another group. A fluent isiXhosa speaker should check the reply.",
+      draft: "Molo Zandile,\n\nEnkosi ngombuzo wakho. Ewe, senza uhambo olutyelela iHole-in-the-Wall ngeMigqibelo nangeCawa. Ixabiso yi-R850 ngomntu ngamnye.\n\nSifuna abantu abane ubuncinane ukuze uhambo lwenzeke, ngoko ndiza kubuza umnini ukuba ningajoyina elinye iqela na. Uya kuva kuthi kungekudala.\n\nNgembeko,\nWild Coast Trails",
+      translation: "Hello Zandile, thanks for your question. Yes, we run the Hole-in-the-Wall trip on Saturdays and Sundays. The price is R850 per person. We need at least 4 people for the trip to run, so I will ask the owner whether you can join another group. You will hear from us soon." },
+    { id: 7, from: "Mrs Jacobs", channel: "Email", time: "Sat 11:10", lang: "English",
+      message: "My husband uses a wheelchair. Is your city tour suitable for him? We would like to book before the end of the year.",
+      category: "Accessibility", urgency: "Normal", owner: true, reason: "Accessibility details are not in the fact sheet. Claude must not guess.",
+      draft: "Dear Mrs Jacobs,\n\nThank you for asking before you book. We want to give you accurate information about access, not a guess, so I have passed your question to the owner. You will hear back within one working day with details about the vehicle and the stops on the city tour.\n\nKind regards,\nWild Coast Trails" },
+    { id: 8, from: "Growth Rocket", channel: "Website form", time: "Mon 03:12", lang: "English",
+      message: "Hello! We can put your website on page 1 of Google in 7 days. Reply now for a special price.",
+      category: "Not a customer", urgency: "Low", owner: false, reason: "",
+      draft: "No reply needed. Advertising message, not a customer.", spam: true }
+  ];
+
+  var items, selectedId, filter, tab;
+  function fresh() { return JSON.parse(JSON.stringify(SEED)).map(function (i) { i.status = "draft"; return i; }); }
+  items = fresh(); selectedId = 1; filter = "all";
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { var d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+  function queue(i) {
+    if (i.status === "archived") return "done";
+    if (i.status === "sent") return "done";
+    if (i.status === "approved") return "done";
+    return i.owner ? "owner" : "ready";
+  }
+  var FILTERS = [["all", "All"], ["owner", "Needs owner"], ["ready", "Ready to review"], ["done", "Done"]];
+
+  function renderCounts() {
+    var o = 0, r = 0, s = 0;
+    items.forEach(function (i) { var q = queue(i); if (q === "owner") o++; else if (q === "ready") r++; if (i.status === "sent") s++; });
+    $("counts").innerHTML = "<span><b>" + items.length + "</b> messages</span><span><b>" + o + "</b> need the owner</span><span><b>" + r + "</b> ready to review</span><span><b>" + s + "</b> sent</span>";
+  }
+  function renderFilters() {
+    $("filters").innerHTML = FILTERS.map(function (f) {
+      return '<button type="button" class="chip" data-filter="' + f[0] + '" aria-pressed="' + (filter === f[0]) + '">' + f[1] + "</button>";
+    }).join("");
+  }
+  function statusTag(i) {
+    if (i.status === "sent") return '<span class="tag done">Sent</span>';
+    if (i.status === "approved") return '<span class="tag done">Approved</span>';
+    if (i.status === "archived") return '<span class="tag done">Archived</span>';
+    return i.owner ? '<span class="tag owner">Needs owner</span>' : "";
+  }
+  function renderList() {
+    var shown = items.filter(function (i) { return filter === "all" || queue(i) === filter; });
+    if (!shown.length) { $("list").innerHTML = '<li class="empty">Nothing here. Change the filter to see other messages.</li>'; return; }
+    $("list").innerHTML = shown.map(function (i) {
+      var snip = i.message.length > 110 ? i.message.slice(0, 108) + "…" : i.message;
+      return '<li><button type="button" class="item" data-id="' + i.id + '" aria-current="' + (i.id === selectedId) + '">' +
+        '<span class="item-top"><span class="item-from">' + esc(i.from) + '</span><span class="item-time">' + esc(i.time) + "</span></span>" +
+        '<span class="item-snip">' + esc(snip) + "</span>" +
+        '<span class="item-tags"><span class="tag cat">' + esc(i.category) + "</span>" +
+        (i.urgency === "High" ? '<span class="tag high">High</span>' : "") + statusTag(i) + "</span></button></li>";
+    }).join("");
+  }
+  function get(id) { return items.filter(function (i) { return i.id === id; })[0]; }
+
+  function renderDetail() {
+    var i = get(selectedId), d = $("detail");
+    if (!i) { d.innerHTML = '<p class="empty">Select a message to see how Claude handled it.</p>'; return; }
+    var flag = i.owner
+      ? '<div class="flag"><strong>Needs the owner.</strong> ' + esc(i.reason) + "</div>"
+      : (i.spam ? "" : '<div class="flag ok">Claude answered this from the fact sheet. Check the draft before sending.</div>');
+    var primary = "", secondary = "";
+    if (i.status === "draft") {
+      primary = i.spam ? '<button class="btn primary" type="button" data-act="archive">Archive</button>'
+        : '<button class="btn primary" type="button" data-act="approve">' + (i.owner ? "Owner reviewed and approved" : "Approve draft") + "</button>";
+    } else if (i.status === "approved") {
+      primary = '<button class="btn primary" type="button" data-act="sent">Mark as sent</button>';
+      secondary = '<button class="btn" type="button" data-act="reopen">Back to draft</button>';
+    } else {
+      secondary = '<button class="btn" type="button" data-act="reopen">Reopen</button>';
+    }
+    var copy = i.spam ? "" : '<button class="btn" type="button" data-act="copy">Copy reply</button>';
+    d.innerHTML =
+      "<h2>" + esc(i.from) + "</h2>" +
+      '<p class="meta">' + esc(i.channel) + " · " + esc(i.time) + " · " + esc(i.lang) + "</p>" +
+      '<p class="label">Customer message</p><div class="quote">' + esc(i.message) + "</div>" +
+      '<p class="label">Claude\'s read</p><div class="read"><span class="tag cat">' + esc(i.category) + '</span><span class="tag' + (i.urgency === "High" ? " high" : "") + '">Urgency: ' + esc(i.urgency) + '</span><span class="tag">Language: ' + esc(i.lang) + "</span></div>" + flag +
+      '<p class="label">' + (i.spam ? "Suggested action" : "Draft reply (you can edit it)") + "</p>" +
+      '<textarea id="draft" aria-label="Draft reply">' + esc(i.draft) + "</textarea>" +
+      (i.translation ? '<p class="translation"><strong>English meaning:</strong> ' + esc(i.translation) + "</p>" : "") +
+      '<div class="actions">' + primary + copy + secondary + '<span class="status">Status: ' + ({ draft: "Draft", approved: "Approved", sent: "Sent", archived: "Archived" })[i.status] + "</span></div>" +
+      '<p class="toast" id="toast" role="status"></p>';
+  }
+  function renderAll() { renderCounts(); renderFilters(); renderList(); renderDetail(); }
+
+  function copyText(text, el, msg) {
+    function done(ok) { if (el) el.textContent = ok ? msg : "Select the text and copy it with Ctrl+C."; }
+    try {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { fallback(); });
+    } catch (e) { fallback(); }
+    function fallback() {
+      var ta = $("draft");
+      if (ta && text === ta.value) { ta.focus(); ta.select(); }
+      done(false);
+    }
+  }
+
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("button"); if (!t) return;
+    if (t.dataset.filter) { filter = t.dataset.filter; renderFilters(); renderList(); return; }
+    if (t.classList.contains("item")) {
+      selectedId = parseInt(t.dataset.id, 10); renderList(); renderDetail();
+      if (window.matchMedia("(max-width: 800px)").matches) {
+        var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        $("detail").scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+      }
+      return;
+    }
+    if (t.dataset.act) {
+      var i = get(selectedId); if (!i) return;
+      if (t.dataset.act === "copy") { copyText($("draft").value, $("toast"), "Reply copied."); return; }
+      if (t.dataset.act === "approve") i.status = "approved";
+      if (t.dataset.act === "sent") i.status = "sent";
+      if (t.dataset.act === "archive") i.status = "archived";
+      if (t.dataset.act === "reopen") i.status = "draft";
+      renderAll(); return;
+    }
+    if (t.id === "reset") { items = fresh(); selectedId = 1; filter = "all"; renderAll(); return; }
+    if (t.id === "copy-instructions") { copyText(INSTRUCTIONS, $("toast-instructions"), "Instructions copied."); return; }
+  });
+  document.addEventListener("input", function (e) {
+    if (e.target.id === "draft") { var i = get(selectedId); if (i) i.draft = e.target.value; }
+  });
+
+  // tabs
+  var TABS = ["inbox", "setup", "about"];
+  function showTab(name) {
+    TABS.forEach(function (n) {
+      $("tab-" + n).setAttribute("aria-selected", String(n === name));
+      $("panel-" + n).hidden = n !== name;
+    });
+  }
+  TABS.forEach(function (n) { $("tab-" + n).addEventListener("click", function () { showTab(n); }); });
+  document.querySelector(".tabs").addEventListener("keydown", function (e) {
+    var idx = TABS.indexOf(document.activeElement.id.replace("tab-", ""));
+    if (idx < 0) return;
+    if (e.key === "ArrowRight") idx = (idx + 1) % TABS.length;
+    else if (e.key === "ArrowLeft") idx = (idx + TABS.length - 1) % TABS.length;
+    else return;
+    e.preventDefault(); showTab(TABS[idx]); $("tab-" + TABS[idx]).focus();
+  });
+
+  $("instructions").textContent = INSTRUCTIONS;
+  renderAll();
+})();
+</script>
+
+</body>
+</html>
